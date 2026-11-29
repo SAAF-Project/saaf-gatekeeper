@@ -111,6 +111,7 @@ SH
 chmod +x "$work/fault-git/git"
 expect "failed git path enumeration is unknown" 2 env PATH="$work/fault-git:$PATH" REAL_GIT="$real_git" FAIL_GIT_OPERATION=ls-files "$gk" .
 expect "failed git grep is unknown, not no matches" 2 env PATH="$work/fault-git:$PATH" REAL_GIT="$real_git" FAIL_GIT_OPERATION=grep "$gk" .
+expect "failed Git execution-config lookup is unknown" 2 env PATH="$work/fault-git:$PATH" REAL_GIT="$real_git" FAIL_GIT_OPERATION=config "$gk" .
 
 cat > "$work/fault-gitleaks/gitleaks" <<'SH'
 #!/usr/bin/env bash
@@ -157,5 +158,43 @@ expect "sweep preserves scanner error" 2 env SWEEP_FIXTURE_EXIT=2 bash "$work/sw
 expect "sweep preserves finding exit" 1 env SWEEP_FIXTURE_EXIT=1 bash "$work/sweep-tool/demo.sh" "$work" r
 expect "sweep reports successful synthetic input" 0 env SWEEP_FIXTURE_EXIT=0 bash "$work/sweep-tool/demo.sh" "$work" r
 expect "sweep refuses missing explicitly requested input" 2 env SWEEP_FIXTURE_EXIT=0 bash "$work/sweep-tool/demo.sh" "$work" absent
+
+# A real converter is first proved executable by ordinary Git. The guard must
+# refuse the same repository/configuration without invoking it in either mode.
+new_repo
+printf '*.txt diff=synthetic\n' > .gitattributes
+printf 'synthetic original\n' > example.txt
+git add . && git commit -q -m "synthetic converter fixture"
+marker="$work/converter-ran"
+converter="$work/convert.sh"
+printf '#!/usr/bin/env bash\nprintf invoked > %q\ncat "$1"\n' "$marker" > "$converter"
+chmod +x "$converter"
+git config diff.synthetic.textconv "$converter"
+git log -p >/dev/null || exit 2
+[ -f "$marker" ] || { echo "FAIL  ordinary Git did not exercise the converter"; exit 2; }
+rm "$marker"
+printf 'synthetic staged change\n' > example.txt
+git add example.txt
+expect "history refuses a real configured text converter" 2 "$gk" .
+expect "staged scan refuses a real configured text converter" 2 "$gk" --staged .
+# Git's config-only input override cannot hide the target repo's active driver.
+: > "$work/empty-config"
+expect "config-only override cannot hide history driver" 2 env GIT_CONFIG="$work/empty-config" "$gk" .
+expect "config-only override cannot hide staged driver" 2 env GIT_CONFIG="$work/empty-config" "$gk" --staged .
+[ ! -f "$marker" ] || { echo "FAIL  gatekeeper invoked the converter"; failed=1; }
+git config --unset diff.synthetic.textconv
+git config diff.synthetic.command "$converter"
+expect "history refuses a configured external driver" 2 "$gk" .
+expect "staged scan refuses a configured external driver" 2 "$gk" --staged .
+git config --unset diff.synthetic.command
+git config diff.external "$converter"
+expect "history refuses global external diff configuration" 2 "$gk" .
+expect "staged scan refuses global external diff configuration" 2 "$gk" --staged .
+git config --unset diff.external
+expect "history refuses external diff environment" 2 env GIT_EXTERNAL_DIFF="$converter" "$gk" .
+expect "staged scan refuses external diff environment" 2 env GIT_EXTERNAL_DIFF="$converter" "$gk" --staged .
+[ ! -f "$marker" ] || { echo "FAIL  gatekeeper invoked an external diff executable"; failed=1; }
+expect "history resumes after explicit driver removal" 0 "$gk" .
+expect "staged scan resumes after explicit driver removal" 0 "$gk" --staged .
 
 exit "$failed"

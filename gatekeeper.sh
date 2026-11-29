@@ -74,6 +74,18 @@ if [ "$mode" = history ]; then
   esac
 fi
 
+# Gitleaks 8.30.1 supports explicit history flags but its staged Git command
+# does not disable textconv. Refuse custom diff executables before either mode.
+# GIT_CONFIG affects `git config` only: do not let it mask the config read by log/diff.
+[ "${GIT_EXTERNAL_DIFF+x}" != x ] || incomplete "external diff environment is configured"
+diff_config="$(unset GIT_CONFIG; git -C "$repo" config --name-only --get-regexp '^(diff\..*\.(textconv|command)|diff\.external)$' 2>/dev/null)"
+config_status=$?
+case "$config_status" in
+  0) incomplete "custom diff/textconv configuration requires separate review" ;;
+  1) ;; # No matching names; never log private command/configuration values.
+  *) incomplete "cannot inspect Git diff execution configuration" ;;
+esac
+
 report="$(mktemp)" || incomplete "cannot create temporary report"
 policy=""
 trap 'rm -f "$report"; [ -z "$policy" ] || rm -rf "$policy"' EXIT
@@ -85,7 +97,7 @@ gitleaks_args=(--config "$config" --redact --no-banner --log-level error
 if [ "$mode" = staged ]; then
   gitleaks git "$repo" --pre-commit --staged "${gitleaks_args[@]}"
 else
-  gitleaks git "$repo" --log-opts=--all "${gitleaks_args[@]}"
+  gitleaks git "$repo" --log-opts="--all --no-ext-diff --no-textconv" "${gitleaks_args[@]}"
 fi
 rc=$?
 case "$rc" in 0|1) ;; *) incomplete "gitleaks failed (exit $rc)" ;; esac

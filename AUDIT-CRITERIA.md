@@ -20,6 +20,7 @@ in the suite are synthetic, isolated local repositories.
 | GK-07 [code] | Test output never contains the generated fake credential value. | Every selftest checks redaction. This does not prove all possible metadata or secret formats are absent. |
 | GK-09 [code] | The optional sweep preserves findings/error statuses and refuses a missing explicitly selected repository. | Synthetic temporary repo plus a stub scanner; no live sweep. Empty/incomplete scope exits 2, findings exit 1, completed clean scope exits 0. |
 | GK-08 [human] | An authorized maintainer verifies remediation, suppression scope, repository rights, access and final checker pins. | **Not assessed**: owner/CODEOWNERS and license are unresolved; no actual key revocation or history rewrite performed. |
+| GK-10 [code] | Configured Git textconv/external diff executables and an external-diff environment are refused before either scanner mode; failed configuration lookup remains exit 2. | Real harmless converter first exercised by ordinary Git; history/staged scans must never invoke it. Includes config-only override masking and return to clean scanning after explicit removal. All 37 synthetic cases pass locally with Gitleaks 8.30.1. Stable Git configuration/index is required; no OS isolation claim. |
 
 No LLM criterion is applicable to the deterministic guard; no model behavior or
 independent assurance is claimed. Historical repo anecdotes are not current-head

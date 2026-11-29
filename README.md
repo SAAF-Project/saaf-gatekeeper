@@ -29,7 +29,7 @@ Needs Bash 3.2+, Git 2.28+ and [gitleaks](https://github.com/gitleaks/gitleaks).
 ./gatekeeper.sh --install-hook ~/code/my-agent    # write .git/hooks/pre-commit that runs --staged
 ./demo.sh ~/workspace/saaf                        # sweep every repo in the folder (2m23s for 47 repos)
 ./demo.sh ~/workspace/saaf ExecGRC Team-HighTable Track-4-Audit-Report-Generator Vendor_Guard
-tests/run.sh                                      # 24 self-tests on throwaway repos with a generated fake key
+tests/run.sh                                      # 37 self-tests on throwaway repos with a generated fake key
 ```
 
 Exit codes: `0` no known findings in the inspected scope, `1` findings, `2` setup or incomplete-inspection error (including failed Git operations, scanner failure and shallow history).
@@ -82,7 +82,7 @@ repos:
 
 [agent.yaml](agent.yaml) is a descriptive unconfirmed mandate; [AUDIT-CRITERIA.md](AUDIT-CRITERIA.md) links criteria to actual synthetic tests. [Security notes](#security-notes) states the Git/ref/suppression and data boundaries. The suite preserves the original nine cases and adds index-vs-working-tree policy, local exclusions, Git/scanner failures, hook-path regressions and synthetic sweep aggregation. No real repository sweep, real key validation, model call or user-hook installation is part of these tests.
 
-Quoted/control-character paths and unreadable policy are treated as incomplete. Index reads are not a concurrent transaction; keep the source/index stable. The optional sweep returns 2 for errors, missing selected input or no inspected repo; 1 for findings; 0 for completed clean scope. Its synthetic aggregation tests do not independently validate real repositories. Accepted owner/CODEOWNERS and repository license remain unresolved; no MIT or commercial-use grant is inferred.
+Quoted/control-character paths, unreadable policy and unavailable execution-configuration checks are treated as incomplete. Custom Git textconv/external diff configuration or `GIT_EXTERNAL_DIFF` is refused before Gitleaks runs; review and remove it in an isolated trusted checkout before retrying. History additionally passes `--no-ext-diff --no-textconv`. Index reads are not a concurrent transaction; keep the source/index stable. The optional sweep returns 2 for errors, missing selected input or no inspected repo; 1 for findings; 0 for completed clean scope. Its synthetic aggregation tests do not independently validate real repositories. Accepted owner/CODEOWNERS and repository license remain unresolved; no MIT or commercial-use grant is inferred.
 
 ## Security notes
 
@@ -101,7 +101,12 @@ The dotenv policy is taken from the index, with ordinary `.gitignore` blobs
 copied into a temporary Git repo. Unstaged changes, `.git/info/exclude` and global
 excludes cannot stand in for shared policy. Quoted/control-character paths and
 unreadable Git state are refused. This is not a transaction across concurrent
-index changes; run the check against a stable checkout/index.
+index or Git configuration changes; run the check against a stable checkout,
+index and configuration. The preflight reads configuration names only, refuses
+configured textconv/external diff commands, and does not print their values.
+It ignores the config-only `GIT_CONFIG` override so it checks the same active
+configuration used by Git log/diff. This protects the reviewed Gitleaks command
+paths; it is not an OS sandbox for arbitrary Git binaries or concurrent changes.
 
 Full-history mode requires a complete clone, but `--all` means locally available
 refs, not every fork, remote or deleted unreachable object. Hooks are optional
@@ -115,3 +120,17 @@ they do not run the sweep over real repositories. Local hook installation change
 only an explicitly requested target and refuses an existing hook, including a
 dangling symlink. Existing hook directories or Git configuration still require
 operator trust. A repository license has not yet been established.
+
+## Contribution and recovery note
+
+Thank you for your contribution. In preparation for the SAAF symposium on
+8 December 2026, this follow-up retains the original implementation and synthetic
+tests in [PR #1](https://github.com/SAAF-Project/saaf-gatekeeper/pull/1). It was
+prepared without prior individual coordination. A synthetic review proved that
+the pinned scanner could invoke a configured Git text converter in both modes.
+The follow-up refuses that execution configuration before scanning and adds
+explicit history flags; it does not rewrite Git configuration or install a Git
+wrapper. Validation and recovery details are recorded in the PR and CI. A complete
+verified bundle and restored clone are kept privately; revert the follow-up
+commit, or review a first-parent merge revert against later work, without
+rewriting history. Rights and accepted operational ownership remain unresolved.
