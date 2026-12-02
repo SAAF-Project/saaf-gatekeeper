@@ -4,7 +4,7 @@ Detects matched secret patterns and unsafe indexed `.env` handling before an aut
 used three ways: a pre-commit hook on the laptop, a CI check on every push, and a sweep over a folder of
 SAAF repos.
 
-## What it checks
+## What it does
 
 Gatekeeper checks provider-shaped/high-entropy candidate secrets, tracked env files and shared dotenv ignore policy. Earlier repository-specific observations remain in Git history; their private source dossiers and current remediation are not reproduced here. Sensitive finding details belong in a restricted register, not this public summary.
 
@@ -18,6 +18,18 @@ Gatekeeper checks provider-shaped/high-entropy candidate secrets, tracked env fi
 
 A check that only runs on pull requests is too late and too narrow: the commit is already on GitHub when
 it runs, and a direct push to `main` skips it. A hook can prevent a matching commit when installed and not bypassed; enabled CI is a separate backstop.
+
+## Input and output
+
+Pass a local Git checkout, or run the command from the checkout. The default
+mode reads history from locally available refs and checks indexed dotenv
+policy. The `--staged` mode inspects the index for the proposed commit. The
+optional sweep accepts a directory of local clones and optional clone names.
+
+The CLI prints a finding or status summary and signals its result with the
+exit code below. Secret matches use redacted output. A completed scan covers
+only the chosen local scope. An incomplete scan returns exit 2 and needs to
+be retried with a complete checkout and working dependencies.
 
 ## How to run
 
@@ -82,7 +94,7 @@ repos:
 
 [agent.yaml](agent.yaml) is a descriptive unconfirmed mandate; [AUDIT-CRITERIA.md](AUDIT-CRITERIA.md) links criteria to actual synthetic tests. [Security notes](#security-notes) states the Git/ref/suppression and data boundaries. The suite preserves the original nine cases and adds index-vs-working-tree policy, local exclusions, Git/scanner failures, hook-path regressions and synthetic sweep aggregation. No real repository sweep, real key validation, model call or user-hook installation is part of these tests.
 
-Quoted/control-character paths, unreadable policy and unavailable execution-configuration checks are treated as incomplete. Custom Git textconv/external diff configuration or `GIT_EXTERNAL_DIFF` is refused before Gitleaks runs; review and remove it in an isolated trusted checkout before retrying. History additionally passes `--no-ext-diff --no-textconv`. Index reads are not a concurrent transaction; keep the source/index stable. The optional sweep returns 2 for errors, missing selected input or no inspected repo; 1 for findings; 0 for completed clean scope. Its synthetic aggregation tests do not independently validate real repositories. Accepted owner/CODEOWNERS and repository license remain unresolved; no MIT or commercial-use grant is inferred.
+Quoted/control-character paths, unreadable policy and unavailable execution-configuration checks are treated as incomplete. Custom Git textconv/external diff configuration or `GIT_EXTERNAL_DIFF` is refused before Gitleaks runs; review and remove it in an isolated trusted checkout before retrying. History additionally passes `--no-ext-diff --no-textconv`. Index reads are not a concurrent transaction; keep the source/index stable. The optional sweep returns 2 for errors, missing selected input or no inspected repo; 1 for findings; 0 for completed clean scope. Its synthetic aggregation tests do not independently validate real repositories. The SAAF maintainer team is the temporary [code owner](.github/CODEOWNERS). Dedicated maintenance ownership and the repository license remain open.
 
 ## Security notes
 
