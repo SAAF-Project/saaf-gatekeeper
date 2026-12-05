@@ -131,7 +131,9 @@ access. The tests themselves use temporary repositories and generated fake keys;
 they do not run the sweep over real repositories. Local hook installation changes
 only an explicitly requested target and refuses an existing hook, including a
 dangling symlink. Existing hook directories or Git configuration still require
-operator trust. A repository license has not yet been established.
+operator trust. [MIT applies to three specified contribution versions](LICENSES/Mathijs-contributions-MIT.md).
+Licensing for the original implementation and the rest of the repository
+remains open.
 
 ## Contribution and recovery note
 
